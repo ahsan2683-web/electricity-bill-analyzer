@@ -61,7 +61,8 @@ export async function GET(req) {
       return NextResponse.redirect(new URL('/?authError=google_profile_failed', origin));
     }
 
-    const role = resolveRoleForEmail(profile.email);
+    const role =
+      profile.email_verified === false ? 'user' : resolveRoleForEmail(profile.email);
     const { user } = await upsertUser({
       email: profile.email,
       name: profile.name || profile.email.split('@')[0],

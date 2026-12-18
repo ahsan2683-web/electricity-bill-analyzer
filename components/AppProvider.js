@@ -13,6 +13,7 @@ export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [googleConfigured, setGoogleConfigured] = useState(false);
+  const [adminPasswordLoginConfigured, setAdminPasswordLoginConfigured] = useState(false);
   const [demoRoleSwitchEnabled, setDemoRoleSwitchEnabled] = useState(false);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [settingsDrawerOpen, setSettingsDrawerOpen] = useState(false);
@@ -23,6 +24,7 @@ export function AppProvider({ children }) {
       const data = await res.json();
       setUser(data.user || null);
       setGoogleConfigured(Boolean(data.googleConfigured));
+      setAdminPasswordLoginConfigured(Boolean(data.adminPasswordLoginConfigured));
       setDemoRoleSwitchEnabled(Boolean(data.demoRoleSwitchEnabled));
     } catch {
       setUser(null);
@@ -54,6 +56,7 @@ export function AppProvider({ children }) {
         if (cancelled) return;
         setUser(data.user || null);
         setGoogleConfigured(Boolean(data.googleConfigured));
+        setAdminPasswordLoginConfigured(Boolean(data.adminPasswordLoginConfigured));
         setDemoRoleSwitchEnabled(Boolean(data.demoRoleSwitchEnabled));
       })
       .catch(() => {
@@ -113,6 +116,20 @@ export function AppProvider({ children }) {
     return data.user;
   }, []);
 
+  const loginAdminWithPassword = useCallback(async (email, password) => {
+    const res = await fetch('/api/auth/admin-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || 'Admin sign-in failed');
+    }
+    setUser(data.user || null);
+    return data.user;
+  }, []);
+
   const logout = useCallback(async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
     setUser(null);
@@ -124,11 +141,13 @@ export function AppProvider({ children }) {
         user,
         authLoading,
         googleConfigured,
+        adminPasswordLoginConfigured,
         demoRoleSwitchEnabled,
         settings,
         updateSettings,
         toggleTheme,
         switchDemoRole,
+        loginAdminWithPassword,
         logout,
         refreshSession,
         settingsDrawerOpen,

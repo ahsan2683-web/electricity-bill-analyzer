@@ -6,12 +6,24 @@ import Navbar from '@/components/Navbar';
 import { useApp } from '@/components/AppProvider';
 
 export default function AdminPage() {
-  const { user, authLoading, googleConfigured, demoRoleSwitchEnabled, switchDemoRole } = useApp();
+  const {
+    user,
+    authLoading,
+    googleConfigured,
+    adminPasswordLoginConfigured,
+    demoRoleSwitchEnabled,
+    switchDemoRole,
+    loginAdminWithPassword,
+  } = useApp();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusCode, setStatusCode] = useState(200);
   const [updatingUserId, setUpdatingUserId] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [adminLoginBusy, setAdminLoginBusy] = useState(false);
+  const [adminLoginError, setAdminLoginError] = useState('');
 
   const fetchOverview = useCallback(async () => {
     const res = await fetch('/api/admin/overview', { cache: 'no-store' });
@@ -89,6 +101,22 @@ export default function AdminPage() {
       await handleRefresh();
     } catch (err) {
       setError(err?.message || 'Dev role switch failed');
+    }
+  }
+
+  async function handleAdminPasswordLogin(e) {
+    e.preventDefault();
+    setAdminLoginError('');
+    setAdminLoginBusy(true);
+    try {
+      await loginAdminWithPassword(adminEmail, adminPassword);
+      setAdminEmail('');
+      setAdminPassword('');
+      await handleRefresh();
+    } catch (err) {
+      setAdminLoginError(err?.message || 'Admin sign-in failed');
+    } finally {
+      setAdminLoginBusy(false);
     }
   }
 
@@ -171,6 +199,52 @@ export default function AdminPage() {
                 Open Settings
               </Link>
             </div>
+
+            {adminPasswordLoginConfigured && (
+              <form
+                onSubmit={handleAdminPasswordLogin}
+                className="mt-5 max-w-md space-y-3 rounded-xl border border-amber-300/80 bg-white p-4 dark:border-slate-700 dark:bg-slate-900"
+              >
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Admin Email / Password Sign-In
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Server env credentials verify kar ke admin session start karein.
+                  </p>
+                </div>
+                <input
+                  type="email"
+                  required
+                  autoComplete="username"
+                  placeholder="Admin Email"
+                  value={adminEmail}
+                  onChange={(e) => setAdminEmail(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  placeholder="Admin Password"
+                  value={adminPassword}
+                  onChange={(e) => setAdminPassword(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+                <button
+                  type="submit"
+                  disabled={adminLoginBusy}
+                  className="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-700"
+                >
+                  {adminLoginBusy ? 'Verifying...' : 'Sign In as Admin'}
+                </button>
+                {adminLoginError && (
+                  <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                    {adminLoginError}
+                  </p>
+                )}
+              </form>
+            )}
           </div>
         ) : (
           <>
