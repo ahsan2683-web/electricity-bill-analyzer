@@ -14,6 +14,7 @@ export default function AdminPage() {
     demoRoleSwitchEnabled,
     switchDemoRole,
     loginAdminWithPassword,
+    refreshSession,
   } = useApp();
 
   const [data, setData] = useState(null);
@@ -112,9 +113,31 @@ export default function AdminPage() {
     setAdminLoginError('');
     setAdminLoginBusy(true);
     try {
-      await loginAdminWithPassword(adminEmail, adminPassword);
-      setAdminEmail('');
-      setAdminPassword('');
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: adminEmail.trim(),
+          password: adminPassword,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        await refreshSession();
+        setAdminEmail('');
+        setAdminPassword('');
+        return;
+      }
+
+      if (adminPasswordLoginConfigured) {
+        await loginAdminWithPassword(adminEmail.trim(), adminPassword);
+        setAdminEmail('');
+        setAdminPassword('');
+        return;
+      }
+
+      setAdminLoginError(json.error || 'Invalid email or password.');
     } catch (err) {
       setAdminLoginError(err?.message || 'Admin sign-in failed');
     } finally {
@@ -191,46 +214,65 @@ export default function AdminPage() {
                 </p>
               )}
 
-              {adminPasswordLoginConfigured && (
-                <form
-                  onSubmit={handleAdminPasswordLogin}
-                  className="space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800"
-                >
-                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Admin Email / Password Sign-In
-                  </p>
+              {/* OR Divider */}
+              <div className="relative my-1 flex items-center py-1">
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+                <span className="mx-3 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  OR
+                </span>
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+              </div>
+
+              <form onSubmit={handleAdminPasswordLogin} className="space-y-3">
+                <div>
+                  <label
+                    htmlFor="admin-email"
+                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    Admin Email
+                  </label>
                   <input
+                    id="admin-email"
                     type="email"
                     required
                     autoComplete="username"
-                    placeholder="Admin Email"
+                    placeholder="admin@example.com"
                     value={adminEmail}
                     onChange={(e) => setAdminEmail(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900/40"
                   />
+                </div>
+                <div>
+                  <label
+                    htmlFor="admin-password"
+                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    Password
+                  </label>
                   <input
+                    id="admin-password"
                     type="password"
                     required
                     autoComplete="current-password"
-                    placeholder="Admin Password"
+                    placeholder="Enter your password"
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900/40"
                   />
-                  <button
-                    type="submit"
-                    disabled={adminLoginBusy}
-                    className="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
-                  >
-                    {adminLoginBusy ? 'Verifying...' : 'Sign In as Admin'}
-                  </button>
-                  {adminLoginError && (
-                    <p className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700 dark:bg-red-950/60 dark:text-red-300">
-                      {adminLoginError}
-                    </p>
-                  )}
-                </form>
-              )}
+                </div>
+                {adminLoginError && (
+                  <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300">
+                    {adminLoginError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={adminLoginBusy}
+                  className="w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-purple-600 dark:hover:bg-purple-700"
+                >
+                  {adminLoginBusy ? 'Signing In...' : 'Sign In as Admin'}
+                </button>
+              </form>
 
               {demoRoleSwitchEnabled && (
                 <div className="border-t border-slate-200 pt-3 dark:border-slate-800">
