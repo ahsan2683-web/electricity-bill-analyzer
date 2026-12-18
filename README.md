@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# VoltLens — AI Meter & Tariff Intelligence
 
-## Getting Started
+**VoltLens** is a Next.js web application for smart electricity bill scanning, multi-meter tracking, tariff spike alerts, and role-based analytics.
 
-First, run the development server:
+## Key Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Strict Gemini Vision Bill Verification**: Rejects non-bill or unreadable images (`isBill: false`, `aiVerified: false`) without fabricating default numbers, and marks bills as **AI Analyzed** only when verified by Gemini (`aiVerified === true && source === "gemini"`).
+- **Role-Based Auth & Redirects**:
+  - Clean Sign-In screen on `/` for logged-out visitors (`Continue with Google` + optional server-configured Admin Sign-In).
+  - Google OAuth callback routes `ADMIN_EMAILS` matches (`role === "admin"`) directly to `/admin` and standard users (`role === "user"`) to `/`.
+  - Strict `403 Access Denied` RBAC protection on `/admin` and `/api/admin/overview`.
+- **Tariff Intelligence Cards**:
+  - Previous vs. Current bill `%` comparison with configurable Spike Alert threshold.
+  - Weighted Next Month units & cost estimate with 200-unit slab watch.
+  - Live Duplicate Period detector & warning.
+- **Settings Page (`/settings`) & Slide-Over Drawer**:
+  - Profile & role info, default AI language (`Roman Urdu` / `English`), client-side image compression presets (`Original`, `Balanced`, `Data Saver`), DISCO/city & monthly unit target, Light/Dark theme toggle, and CSV/JSON export.
+- **Admin Console (`/admin`)**:
+  - Overview of registered users & roles, saved bills, and persistent AI rejection logs.
+- **Resilient Storage**:
+  - Uses MongoDB (`MONGODB_URI`) when reachable, with an automatic local JSON fallback (`.data/local-db.json`) for offline local development.
+
+## Environment Variables
+
+Copy `.env.example` to `.env.local` and configure the required values (never commit `.env.local`):
+
+```env
+MONGODB_URI=
+AUTH_SECRET=
+AI_API_KEY=
+AI_MODEL=gemini-3.5-flash-lite
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+ADMIN_EMAILS=
+ADMIN_LOGIN_EMAIL=
+ADMIN_LOGIN_PASSWORD_HASH=
+ENABLE_DEMO_ROLE_SWITCH=false
+BLOB_READ_WRITE_TOKEN=
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- `ADMIN_EMAILS`: Comma-separated Google emails that automatically receive the `admin` role.
+- `ADMIN_LOGIN_EMAIL` & `ADMIN_LOGIN_PASSWORD_HASH`: Optional server-side bcrypt credentials for `/api/auth/admin-login`.
+- `ENABLE_DEMO_ROLE_SWITCH`: Always disabled in production (`NODE_ENV === "production"`), and `false` by default locally.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Local Development
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm ci
+npm run dev
+```
 
-## Learn More
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-To learn more about Next.js, take a look at the following resources:
+### Verification
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm run lint
+npm run build
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Deployment
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Import this repository on **Vercel**, configure your production environment variables (`AI_API_KEY`, `AI_MODEL`, `MONGODB_URI` pointing to MongoDB Atlas, `AUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ADMIN_EMAILS`), and deploy.
