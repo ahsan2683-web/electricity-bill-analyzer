@@ -117,12 +117,22 @@ export default function DashboardPage() {
       if (cancelled) return;
       const params = new URLSearchParams(window.location.search);
       const authErr = params.get('authError');
+      const detail = params.get('detail');
       if (authErr) {
-        const readable =
-          authErr === 'google_not_configured'
-            ? 'Google OAuth configure nahi hai — .env.local mein GOOGLE_CLIENT_ID aur GOOGLE_CLIENT_SECRET add karein.'
-            : `Google sign-in error: ${authErr}`;
-        setAuthBanner(readable);
+        const errorMap = {
+          google_not_configured:
+            'Google OAuth configure nahi hai — GOOGLE_CLIENT_ID aur GOOGLE_CLIENT_SECRET set karein.',
+          invalid_oauth_state:
+            'OAuth session state expire ya mismatch ho gaya. Dobara "Continue with Google" try karein.',
+          google_token_failed: detail
+            ? `Google token exchange fail hui (${detail}). Google Cloud Console mein exact Authorized Redirect URI verify karein.`
+            : 'Google token exchange fail hui. Client Secret aur Authorized Redirect URI check karein.',
+          google_profile_failed: 'Google account profile fetch nahi ho saki. Dobara try karein.',
+          google_callback_error:
+            'Google callback mein server error aaya. Vercel runtime logs check karein.',
+          access_denied: 'Google sign-in cancel kar diya gaya.',
+        };
+        setAuthBanner(errorMap[authErr] || `Google sign-in error: ${authErr}`);
       }
     });
 
@@ -591,12 +601,15 @@ export default function DashboardPage() {
           <div className="rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs">
-                <span className="font-semibold">Local Fallback Mode Active:</span> MongoDB connect
-                nahi ho saka — data locally{' '}
-                <code className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] dark:bg-amber-900/60">
-                  .data/local-db.json
-                </code>{' '}
-                mein save ho raha hai.
+                <span className="font-semibold">
+                  {storageStatus.mode === 'ephemeral-tmp'
+                    ? 'Temporary Serverless Storage Active:'
+                    : 'Local Fallback Mode Active:'}
+                </span>{' '}
+                MongoDB connect nahi ho saka —{' '}
+                {storageStatus.mode === 'ephemeral-tmp'
+                  ? 'permanent cloud persistence ke liye Vercel Environment Variables mein MONGODB_URI (MongoDB Atlas) add karein.'
+                  : 'data locally .data/local-db.json mein save ho raha hai.'}
               </div>
               <div className="flex items-center gap-2">
                 <button
