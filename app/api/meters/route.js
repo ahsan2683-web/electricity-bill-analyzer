@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { getSessionUser } from '@/lib/auth';
 import { createMeter, deleteMeter, listMeters } from '@/lib/storage';
 
 const emptyToUndefined = (v) => (v === '' || v === null ? undefined : v);
@@ -36,11 +37,13 @@ export async function POST(req) {
       );
     }
 
+    const session = await getSessionUser();
     const { meter, storage } = await createMeter({
       label: parsed.data.label,
       meterNumber: parsed.data.meterNumber,
       city: parsed.data.city || 'Lahore',
       monthlyTargetUnits: parsed.data.monthlyTargetUnits || 200,
+      userId: session?.userId || null,
     });
     return NextResponse.json({ meter, storage }, { status: 201 });
   } catch (err) {

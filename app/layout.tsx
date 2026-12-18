@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AppProvider } from "@/components/AppProvider";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,8 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Electricity Bill Analyzer",
-  description: "Public dashboard to track electricity meters, analyze bills with AI, and review saved bills.",
+  title: "VoltLens — AI Meter & Tariff Intelligence",
+  description:
+    "VoltLens: AI Meter & Tariff Intelligence for smart electricity bill scanning, slab spike detection, monthly estimates, and multi-meter tracking.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -22,8 +24,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <AppProvider>{children}</AppProvider>
+      </body>
     </html>
   );
 }

@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { AIAnalysisError, analyzeBillWithAI } from '@/lib/ai';
-import { createBill, deleteBill, getMeterById, listBills } from '@/lib/storage';
+import { getSessionUser } from '@/lib/auth';
+import {
+  createBill,
+  deleteBill,
+  getMeterById,
+  listBills,
+  recordAiRejection,
+} from '@/lib/storage';
 
 const emptyToUndefined = (v) => (v === '' || v === null ? undefined : v);
 
@@ -59,6 +66,7 @@ export async function POST(req) {
       );
     }
 
+    const session = await getSessionUser();
     const defaultPeriod = parsed.data.billingPeriod || new Date().toISOString().slice(0, 7);
 
     // Path 1: Image uploaded -> strict Gemini vision verification & extraction (no silent fallback)
@@ -76,6 +84,12 @@ export async function POST(req) {
       } catch (err) {
         const statusCode = err instanceof AIAnalysisError ? err.statusCode : 502;
         const httpStatus = err instanceof AIAnalysisError ? err.httpStatus : null;
+        await recordAiRejection({
+          userId: session?.userId || null,
+          meterId: String(meter._id),
+          reason: err?.message || 'Gemini AI bill analysis failed',
+          httpStatus,
+        }).catch(() => {});
         return NextResponse.json(
           {
             ok: false,
@@ -96,6 +110,16 @@ export async function POST(req) {
         ai.httpStatus !== 200 ||
         !ai.parsed
       ) {
+        const rejectionReason =
+          ai.error ||
+          'Uploaded image bijli ka valid bill nahi hai ya units/amount clear nahi hain.';
+        await recordAiRejection({
+          userId: session?.userId || null,
+          meterId: String(meter._id),
+          reason: rejectionReason,
+          modelVersion: ai.modelVersion || '',
+          httpStatus: 422,
+        }).catch(() => {});
         return NextResponse.json(
           {
             ok: false,
@@ -103,9 +127,7 @@ export async function POST(req) {
             aiVerified: false,
             source: 'gemini',
             modelVersion: ai.modelVersion,
-            error:
-              ai.error ||
-              'Uploaded image bijli ka valid bill nahi hai ya units/amount clear nahi hain.',
+            error: rejectionReason,
           },
           { status: 422 }
         );
@@ -113,6 +135,7 @@ export async function POST(req) {
 
       const { bill, storage } = await createBill({
         meterId: meter._id,
+        userId: session?.userId || null,
         unitsConsumed: ai.parsed.unitsConsumed,
         billingPeriod: ai.parsed.billingPeriod || defaultPeriod,
         totalAmount: ai.parsed.totalAmount,
@@ -152,6 +175,7 @@ export async function POST(req) {
 
     const { bill, storage } = await createBill({
       meterId: meter._id,
+      userId: session?.userId || null,
       unitsConsumed: parsed.data.unitsConsumed ?? 0,
       billingPeriod: defaultPeriod,
       totalAmount: parsed.data.totalAmount ?? 0,
