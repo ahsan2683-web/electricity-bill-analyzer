@@ -24,6 +24,10 @@ const schema = z.object({
 
 export async function GET(req) {
   try {
+    const session = await getSessionUser();
+    if (!session) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const forceRetry = searchParams.get('retryDb') === '1';
     const { bills, storage } = await listBills({ forceRetry });
@@ -38,6 +42,13 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
+    const session = await getSessionUser();
+    if (!session) {
+      return NextResponse.json(
+        { ok: false, isBill: false, aiVerified: false, error: 'Authentication required' },
+        { status: 401 }
+      );
+    }
     const body = await req.json();
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
@@ -66,7 +77,6 @@ export async function POST(req) {
       );
     }
 
-    const session = await getSessionUser();
     const defaultPeriod = parsed.data.billingPeriod || new Date().toISOString().slice(0, 7);
 
     // Path 1: Image uploaded -> strict Gemini vision verification & extraction (no silent fallback)
@@ -212,6 +222,10 @@ export async function POST(req) {
 
 export async function DELETE(req) {
   try {
+    const session = await getSessionUser();
+    if (!session) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id')?.trim();
     if (!id) {

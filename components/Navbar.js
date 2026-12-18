@@ -2,12 +2,13 @@
 
 /* eslint-disable @next/next/no-img-element */
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 
 export default function Navbar({ storageStatus = null, onOpenDrawer = null }) {
   const pathname = usePathname();
+  const router = useRouter();
   const {
     user,
     authLoading,
@@ -27,10 +28,18 @@ export default function Navbar({ storageStatus = null, onOpenDrawer = null }) {
     setRoleBusy(true);
     try {
       await switchDemoRole(targetRole);
+      router.push(targetRole === 'admin' ? '/admin' : '/');
     } catch (err) {
       setAuthNotice(err?.message || 'Role switch unavailable');
     } finally {
       setRoleBusy(false);
+    }
+  }
+
+  async function handleSignOut() {
+    await logout();
+    if (pathname !== '/') {
+      router.push('/');
     }
   }
 
@@ -80,28 +89,32 @@ export default function Navbar({ storageStatus = null, onOpenDrawer = null }) {
           </Link>
         </div>
 
-        {/* Navigation Links */}
-        <nav className="flex items-center gap-1">
-          <Link href="/" className={navLinkClass('/')}>
-            Dashboard
-          </Link>
-          <Link href="/settings" className={navLinkClass('/settings')}>
-            Settings
-          </Link>
-          <Link href="/admin" className={navLinkClass('/admin')}>
-            Admin
-          </Link>
-          {onOpenDrawer && (
-            <button
-              type="button"
-              onClick={onOpenDrawer}
-              className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-              title="Quick Settings Drawer"
-            >
-              Quick Drawer
-            </button>
-          )}
-        </nav>
+        {/* Navigation Links (authenticated only; Admin strictly for role === 'admin') */}
+        {!authLoading && user && (
+          <nav className="flex items-center gap-1">
+            <Link href="/" className={navLinkClass('/')}>
+              Dashboard
+            </Link>
+            <Link href="/settings" className={navLinkClass('/settings')}>
+              Settings
+            </Link>
+            {user.role === 'admin' && (
+              <Link href="/admin" className={navLinkClass('/admin')}>
+                Admin
+              </Link>
+            )}
+            {onOpenDrawer && (
+              <button
+                type="button"
+                onClick={onOpenDrawer}
+                className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                title="Quick Settings Drawer"
+              >
+                Quick Drawer
+              </button>
+            )}
+          </nav>
+        )}
 
         {/* Right Controls: Theme + Auth/Role */}
         <div className="flex flex-wrap items-center gap-2">
@@ -159,7 +172,7 @@ export default function Navbar({ storageStatus = null, onOpenDrawer = null }) {
 
               <button
                 type="button"
-                onClick={logout}
+                onClick={handleSignOut}
                 className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-red-950/40 dark:hover:text-red-400"
               >
                 Sign Out

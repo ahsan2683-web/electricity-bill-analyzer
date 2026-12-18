@@ -2,8 +2,10 @@
 
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import SettingsDrawer from '@/components/SettingsDrawer';
+import SignInScreen from '@/components/SignInScreen';
 import { useApp } from '@/components/AppProvider';
 import {
   COMPRESSION_PRESETS,
@@ -44,7 +46,7 @@ function sortBillsChronological(list) {
 }
 
 export default function DashboardPage() {
-  const { settings, settingsDrawerOpen, setSettingsDrawerOpen } = useApp();
+  const { user, authLoading, settings, settingsDrawerOpen, setSettingsDrawerOpen } = useApp();
 
   const [meters, setMeters] = useState([]);
   const [bills, setBills] = useState([]);
@@ -124,6 +126,12 @@ export default function DashboardPage() {
       }
     });
 
+    if (authLoading || !user) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
     loadDashboardData()
       .then(({ nextMeters, nextBills, nextStorage }) => {
         if (cancelled) return;
@@ -149,7 +157,7 @@ export default function DashboardPage() {
     return () => {
       cancelled = true;
     };
-  }, [loadDashboardData]);
+  }, [authLoading, user, loadDashboardData]);
 
   async function handleRefresh({ retryDb = false } = {}) {
     setGlobalError('');
@@ -491,6 +499,26 @@ export default function DashboardPage() {
     };
   }, [bills, filterMeterId, selectedMeterId, meters, meterMap, settings]);
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <Navbar />
+        <main className="mx-auto max-w-6xl px-4 py-16 text-center text-sm text-slate-500 dark:text-slate-400">
+          Loading VoltLens...
+        </main>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <Navbar />
+        <SignInScreen authBanner={authBanner} onDismissBanner={() => setAuthBanner('')} />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Navbar
@@ -519,6 +547,14 @@ export default function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {user.role === 'admin' && (
+              <Link
+                href="/admin"
+                className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-purple-700"
+              >
+                Admin Console
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => exportBillsToCsv(filteredBills, meters)}

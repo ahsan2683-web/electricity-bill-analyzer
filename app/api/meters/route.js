@@ -14,6 +14,10 @@ const schema = z.object({
 
 export async function GET(req) {
   try {
+    const session = await getSessionUser();
+    if (!session) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const forceRetry = searchParams.get('retryDb') === '1';
     const { meters, storage } = await listMeters({ forceRetry });
@@ -28,6 +32,10 @@ export async function GET(req) {
 
 export async function POST(req) {
   try {
+    const session = await getSessionUser();
+    if (!session) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
     const body = await req.json();
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
@@ -37,13 +45,12 @@ export async function POST(req) {
       );
     }
 
-    const session = await getSessionUser();
     const { meter, storage } = await createMeter({
       label: parsed.data.label,
       meterNumber: parsed.data.meterNumber,
       city: parsed.data.city || 'Lahore',
       monthlyTargetUnits: parsed.data.monthlyTargetUnits || 200,
-      userId: session?.userId || null,
+      userId: session.userId,
     });
     return NextResponse.json({ meter, storage }, { status: 201 });
   } catch (err) {
@@ -56,6 +63,10 @@ export async function POST(req) {
 
 export async function DELETE(req) {
   try {
+    const session = await getSessionUser();
+    if (!session) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id')?.trim();
     if (!id) {

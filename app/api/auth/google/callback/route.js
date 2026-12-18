@@ -81,7 +81,8 @@ export async function GET(req) {
       provider: 'google',
     });
 
-    const res = NextResponse.redirect(new URL('/', origin));
+    const redirectPath = user.role === 'admin' ? '/admin' : '/';
+    const res = NextResponse.redirect(new URL(redirectPath, origin));
     res.cookies.set(SESSION_COOKIE_NAME, token, sessionCookieOptions());
     res.cookies.set(OAUTH_STATE_COOKIE_NAME, '', { path: '/', maxAge: 0 });
     return res;

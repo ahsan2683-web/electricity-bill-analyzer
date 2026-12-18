@@ -3,8 +3,32 @@
 import Link from 'next/link';
 import Navbar from '@/components/Navbar';
 import SettingsPanel from '@/components/SettingsPanel';
+import SignInScreen from '@/components/SignInScreen';
+import { useApp } from '@/components/AppProvider';
 
 export default function SettingsPage() {
+  const { user, authLoading } = useApp();
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <Navbar />
+        <main className="mx-auto max-w-5xl px-4 py-16 text-center text-sm text-slate-500">
+          Loading Settings...
+        </main>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+        <Navbar />
+        <SignInScreen />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <Navbar />
@@ -32,3 +56,4 @@ export default function SettingsPage() {
     </div>
   );
 }
+
