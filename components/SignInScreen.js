@@ -12,10 +12,62 @@ export default function SignInScreen({ authBanner = '', onDismissBanner = null }
     adminPasswordLoginConfigured,
     demoRoleSwitchEnabled,
     switchDemoRole,
+    refreshSession,
   } = useApp();
 
+  const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [notice, setNotice] = useState('');
   const [devBusy, setDevBusy] = useState(false);
+
+  async function handleEmailAuthSubmit(e) {
+    e.preventDefault();
+    setAuthError('');
+    setNotice('');
+    setAuthBusy(true);
+
+    try {
+      const endpoint = mode === 'signup' ? '/api/auth/register' : '/api/auth/login';
+      const payload =
+        mode === 'signup'
+          ? { name: name.trim(), email: email.trim(), password }
+          : { email: email.trim(), password };
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setAuthError(
+          data.error ||
+            (mode === 'signup'
+              ? 'Could not create account. Please check your details.'
+              : 'Invalid email or password.')
+        );
+        return;
+      }
+
+      await refreshSession();
+      router.push(data.user?.role === 'admin' ? '/admin' : '/');
+    } catch (err) {
+      setAuthError(err?.message || 'Network error. Please try again.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  function toggleMode() {
+    setMode((prev) => (prev === 'signin' ? 'signup' : 'signin'));
+    setAuthError('');
+    setNotice('');
+  }
 
   async function handleDevLogin(role) {
     setNotice('');
@@ -83,10 +135,12 @@ export default function SignInScreen({ authBanner = '', onDismissBanner = null }
               </span>
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                  Sign in to VoltLens
+                  {mode === 'signup' ? 'Create your VoltLens account' : 'Sign in to VoltLens'}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Dashboard access karne ke liye sign in karein
+                  {mode === 'signup'
+                    ? 'Email aur password se naya account banayein'
+                    : 'Dashboard access karne ke liye sign in karein'}
                 </p>
               </div>
             </div>
@@ -170,7 +224,126 @@ export default function SignInScreen({ authBanner = '', onDismissBanner = null }
                 </button>
               )}
 
-              <div className="pt-2 text-center">
+              {/* OR Divider */}
+              <div className="relative my-1 flex items-center py-1">
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+                <span className="mx-3 shrink-0 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  OR
+                </span>
+                <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+              </div>
+
+              {/* Manual Email & Password Form */}
+              <form onSubmit={handleEmailAuthSubmit} className="space-y-3">
+                {mode === 'signup' && (
+                  <div>
+                    <label
+                      htmlFor="auth-name"
+                      className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                    >
+                      Full Name
+                    </label>
+                    <input
+                      id="auth-name"
+                      type="text"
+                      required
+                      minLength={2}
+                      autoComplete="name"
+                      placeholder="Your name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900/40"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="auth-email"
+                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    Email Address
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900/40"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="auth-password"
+                    className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300"
+                  >
+                    Password
+                  </label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    required
+                    minLength={mode === 'signup' ? 6 : 1}
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    placeholder={mode === 'signup' ? 'Minimum 6 characters' : 'Enter your password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:ring-blue-900/40"
+                  />
+                </div>
+
+                {authError && (
+                  <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-300">
+                    {authError}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={authBusy}
+                  className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {authBusy
+                    ? mode === 'signup'
+                      ? 'Creating Account...'
+                      : 'Signing In...'
+                    : mode === 'signup'
+                    ? 'Create Account'
+                    : 'Sign In'}
+                </button>
+
+                <div className="text-center text-xs text-slate-600 dark:text-slate-400">
+                  {mode === 'signin' ? (
+                    <>
+                      Don&apos;t have an account?{' '}
+                      <button
+                        type="button"
+                        onClick={toggleMode}
+                        className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        Create Account / Sign Up
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      Already have an account?{' '}
+                      <button
+                        type="button"
+                        onClick={toggleMode}
+                        className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        Sign In
+                      </button>
+                    </>
+                  )}
+                </div>
+              </form>
+
+              <div className="border-t border-slate-100 pt-2 text-center dark:border-slate-800">
                 <Link
                   href="/admin"
                   className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 underline-offset-4 transition hover:text-blue-600 hover:underline dark:text-slate-400 dark:hover:text-blue-400"
