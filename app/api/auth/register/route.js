@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { tryConnectDB } from '@/lib/db';
+import { DEFAULT_ADMIN_EMAIL } from '@/lib/storage';
 import User from '@/models/User';
 import {
   getAuthOrigin,
@@ -103,7 +104,9 @@ export async function POST(req) {
       };
     } else {
       const store = await readFallbackStore();
-      const exists = store.users.find((u) => String(u.email || '').toLowerCase() === email);
+      const exists =
+        email === DEFAULT_ADMIN_EMAIL ||
+        store.users.find((u) => String(u.email || '').toLowerCase() === email);
       if (exists) {
         return NextResponse.json(
           { error: 'An account with this email already exists. Please sign in instead.' },
